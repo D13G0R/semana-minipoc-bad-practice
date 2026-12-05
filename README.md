@@ -18,12 +18,16 @@ Un **cliente** compra un **producto**. Se crea un **pedido**, que el cliente pag
 - **R5.** Total = subtotal × 1.19 (IVA) × (1 − descuento), con un descuento máximo del 20%. Con tarjeta se suma una comisión del 3%.
 
 ## Violaciones y fallos observados
+`Main` ejecuta **un solo flujo**: Ana compra 2 Audífonos (hay 1 en stock) con un descuento del 50%. Paga con su billetera: Efectivo, luego Nequi, luego Tarjeta de crédito.
+
 | Pilar | Cómo se viola | Regla rota | Salida observada |
 |---|---|---|---|
-| Polimorfismo | No hay interfaz `MetodoPago`. `Main.procesarPago(Object, double)` usa una cadena de `instanceof`, y `m.pagar()` sobre `Object` no compila | Extensibilidad | `Método de pago no soportado: Efectivo` |
-| Abstracción | La misma operación tiene 3 nombres (`hacerPago`, `pagar`, `procesarPago`). `Main` conoce la comisión, decide el éxito del pago leyendo texto y calcula el total a mano | R5 | Total según R5 = `110313.0` frente a total en Main = `50000.0` |
-| Herencia | `TarjetaCredito extends Tarjeta` y sobrescribe `pagar` sin validar (viola Liskov). `Cliente extends Nequi` ("un cliente es una billetera") | R1, R2 | Saldo del crédito = `-100313.0`. `¿Ana es un Nequi? true` |
-| Encapsulamiento | `saldo`, `stock`, `precio` y `estado` son `public`, y `Main` los modifica sin pasar por ningún método | R2, R3, R4 | Saldo Nequi = `-57100.0`, stock = `-3`, pedido `ENVIADO sin pago`, total del teclado = `0.0` |
+| Polimorfismo | No hay interfaz `MetodoPago`. Los métodos van en un `List<Object>` y `procesarPago` usa una cadena de `instanceof` | Extensibilidad | `Método de pago no soportado: Efectivo` |
+| Abstracción | La misma operación tiene 3 nombres (`hacerPago`, `pagar`, `procesarPago`). `Main` calcula el total a mano, conoce la comisión de la tarjeta y decide si el pago salió bien leyendo el texto | R5 | `R5 total correcto (Main: 119000.0 / R5: 190400.0)` ✘ |
+| Herencia | `TarjetaCredito extends Tarjeta` sobrescribe `pagar` sin validar el saldo (viola Liskov) y entra por la rama `Tarjeta` sin que nadie lo note. Además, `Cliente extends Nequi` ("un cliente es una billetera") | R1, R2 | `Compra exitosa (crédito), su saldo actual es -112570.0` |
+| Encapsulamiento | `saldo`, `stock`, `estado` y `precio` son `public`. `Main` asigna los saldos, marca el pedido `ENVIADO` antes de cobrar y descuenta el stock sin validar | R2, R3, R4 | `stock: -1`, `estado: ENVIADO` sin pago |
+
+Al final, `Main` revisa cada regla (R1–R5) contra el estado real y las cinco salen ✘.
 
 ## Ejecución
 ```bash
